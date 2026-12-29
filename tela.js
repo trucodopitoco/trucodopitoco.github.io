@@ -11,12 +11,26 @@
   const um = l => l[Math.floor(sorteio() * l.length)];
 
   /* ---------- o que fica guardado ---------- */
-  const PADRAO = { v: 1, partida: null, rival: 'adao', nivel: 'parelho', tamanho: 9, som: true, letra: 'normal', nomes: { eu: '' }, placar: {} };
-  let G = Object.assign({}, PADRAO);
-  try { const x = JSON.parse(localStorage.getItem(CHAVE)); if (x && x.v === 1) G = Object.assign({}, PADRAO, x); } catch (e) { /* começa do zero */ }
+  let G = null;
   const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(G)); } catch (e) { /* sem espaço: segue jogando */ } };
   const NIVEIS = { manso: 'Manso', parelho: 'Parelho', cancheiro: 'Cancheiro' };
   const TAMANHOS = { 9: ['9 direto', ''], 12: ['12 direto', ''], 18: ['18 tentos', 'vira em 9'], 24: ['24 tentos', 'vira em 12'] };
+  /* o que volta da memória é conferido peça por peça: o que presta se aproveita, o que não presta volta ao padrão */
+  function confere(x) {
+    const g = { v: 1, partida: null, rival: 'adao', nivel: 'parelho', tamanho: 9, som: true, letra: 'normal', nomes: {}, placar: {} };
+    const obj = o => (o !== null && typeof o === 'object' && !Array.isArray(o) ? o : {}), quem = Personagens.lista.map(p => p.id), niveis = Object.keys(NIVEIS);
+    x = obj(x); const n = obj(x.nomes), a = obj(x.placar), p = obj(x.partida);
+    if (quem.includes(x.rival)) g.rival = x.rival;
+    if (niveis.includes(x.nivel)) g.nivel = x.nivel;
+    if (Object.keys(TAMANHOS).map(Number).includes(x.tamanho)) g.tamanho = x.tamanho;
+    if (typeof x.som === 'boolean') g.som = x.som;
+    if (['normal', 'grande', 'maior'].includes(x.letra)) g.letra = x.letra;
+    for (const k of ['eu', ...quem]) if (typeof n[k] === 'string' && n[k].trim()) g.nomes[k] = n[k].trim().slice(0, 14);
+    for (const k of quem) if (Array.isArray(a[k]) && a[k].length === 2 && a[k].every(v => Number.isInteger(v) && v >= 0)) g.placar[k] = a[k];
+    if (x.v === 1 && quem.includes(p.rival) && niveis.includes(p.nivel) && Regras.inteira(p.st)) g.partida = { st: p.st, rival: p.rival, nivel: p.nivel, contada: p.contada === true };
+    return g;
+  }
+  try { G = confere(JSON.parse(localStorage.getItem(CHAVE))); } catch (e) { G = confere(null); }
   const nomeEu = () => G.nomes.eu || 'Tu';
   const nomeDe = id => G.nomes[id] || Personagens.de(id).nome;
   const placarDe = id => G.placar[id] || [0, 0];
@@ -52,7 +66,7 @@
     const n = !st.vira ? t : t < st.vira ? `${t} <small>malos</small>` : `${t - st.vira} <small>buenos</small>`;
     const e = $('lado' + p); e.className = 'lado' + (st.vira ? ' dois' : '') + (st.vez === p && !st.fim ? ' vez' : '');
     e.innerHTML = `<div class="nome">${esc(nome)}</div>` + (st.vira ? `<div class="n">${n}</div>${marcas}` : `<div class="quem"><span class="n">${n}</span>${marcas}</div>`);
-    const q = e.querySelector('.nome'); if (!cabe(q, true) && /\s/.test(nome)) { q.textContent = ultima(nome); cabe(q, true); }
+    const q = e.querySelector('.nome'); if (!cabe(q, true) && /\s/.test(nome)) { q.textContent = nomeCurto(nome); cabe(q, true); }
   }
   const mostraPlacar = (p, novo) => { lado(0, nomeEu(), p === 0 ? novo : 0); lado(1, nomeDe(G.partida.rival), p === 1 ? novo : 0); };
 
@@ -71,10 +85,11 @@
     m.className = 'mao' + (pode ? '' : ' espera');
     m.innerHTML = st.cartas[EU].map(c => st.naMao[EU].includes(c) ? `<button data-c="${c}" aria-label="${Cartas.nome(c)}">${Cartas.desenho(c)}</button>` : '<div></div>').join('');
   }
-  const ultima = n => n.split(/\s+/).pop();
+  /* nome que não coube: fica a primeira palavra, e o tratamento sai ("Seu Adão" vira "Adão", "Antônio Carlos" vira "Antônio") */
+  const nomeCurto = n => { const [a, b] = n.split(/\s+/); return b && /^(seu|dona|dom|vô|vó|vo|vovô|vovó|tio|tia|comadre|compadre|primo|prima)$/i.test(a) && !/^d[aeo]s?$/i.test(b) ? b : a; };
   function aviso(t, curto) {
     const e = $('aviso'); e.textContent = t; if (cabe(e)) return;
-    e.textContent = curto || [nomeEu(), nomeDe(G.partida.rival)].reduce((x, n) => x.replace(n, ultima(n)), t); cabe(e);
+    e.textContent = curto || [nomeEu(), nomeDe(G.partida.rival)].reduce((x, n) => x.replace(n, () => nomeCurto(n)), t); cabe(e);
   }
   function balao(forte, frase) { const b = $('balao'); b.innerHTML = `<strong>${esc(forte)}</strong>${frase ? esc(frase) : ''}`; b.className = 'balao'; cabeBalao(); b.className = 'balao nova' + (/ruco!|quatro!|Falta|resto/.test(forte) ? ' forte' : ''); }
   const minhaVez = () => st && !st.fim && st.ganhou === null && st.vez === EU && !ocupado;
@@ -235,8 +250,10 @@
   let depoisDaFlor = null;
   function vai(acao) {
     if (acao === 'baralho') {
-      const quieto = !Regras.jogou(st, EU) && !st.canto.fechado && !st.truco.nivel, n = quieto ? 2 : st.truco.nivel + 1;
-      abre(`<h2>Ir ao baralho?</h2><p>${esc(nomeDe(G.partida.rival))} leva ${nTentos(n)}${quieto && !Regras.jogou(st, ELE) ? ', ou 4 se tiver flor' : ''}.</p><div class="botoes par"><button class="b" data-f="baralho">Ir ao baralho</button><button class="b sim" data-f="fecha">Ficar</button></div>`); return;
+      const quieto = !Regras.jogou(st, EU) && !st.canto.fechado && !st.truco.nivel, n = quieto ? 2 : st.truco.nivel + 1, flores = st.canto.aPagar;
+      // com flores por contar, elas entram antes: se podem fechar a partida para mim, não dá para dizer que ele ganha
+      const perco = st.tentos[ELE] + n >= st.alvo && !(flores && st.tentos[EU] + 6 >= st.alvo);
+      abre(`<h2>Ir ao baralho?</h2><p>${esc(nomeDe(G.partida.rival))} leva ${nTentos(n)}${perco ? ' e ganha a partida' : quieto && !Regras.jogou(st, ELE) ? ', ou 4 se tiver flor' : ''}.${flores ? ' As duas flores também são contadas agora.' : ''}</p><div class="botoes par"><button class="b" data-f="baralho">Ir ao baralho</button><button class="b sim" data-f="fecha">Ficar</button></div>`); return;
     }
     faz(EU, acao);
   }
@@ -260,7 +277,13 @@
   /* ---------- painel ---------- */
   let podeFechar = false;
   function abre(h, livre) { podeFechar = !!livre || /data-f="fecha"/.test(h); $('folha').innerHTML = h; $('painel').hidden = false; $('folha').scrollTop = 0; $('folha').querySelectorAll('.b').forEach(e => cabe(e)); troca(); }
-  function fecha() { if (!$('painel').hidden) troca(); $('painel').hidden = true; $('folha').innerHTML = ''; }
+  function fecha() {
+    const nomes = $('folha').querySelector('input');
+    if (!$('painel').hidden) troca(); $('painel').hidden = true; $('folha').innerHTML = '';
+    if (nomes) { if ($('mesa').hidden) inicio(); else mostraPlacar(); }   // os nomes podem ter mudado
+  }
+  /* o nome fica guardado enquanto se escreve: quem toca em voltar não perde nada */
+  $('folha').addEventListener('input', ev => { const k = ev.target.dataset.n, v = ev.target.value.trim().slice(0, 14); if (!k) return; if (v) G.nomes[k] = v; else delete G.nomes[k]; guarda(); });
   const volta = fecha;                                                  // sai de Regras ou Ajustes para onde estava
   const BV = '<div class="botoes fixo"><button class="b sim" data-f="volta">Voltar</button></div>';
   function regras() { abre(Textos.regras + BV, true); $('folha').querySelector('.forte').innerHTML = ['1e', '1b', '7e', '7o'].map(c => `<span>${Cartas.desenho(c)}</span>`).join(''); }
@@ -295,9 +318,10 @@
     fecha, volta, regras, sobre, ajustes, nomes, escolher, inicio, continuar: continua,
     comecar: () => { if (emAndamento() && $('mesa').hidden && !confirmou) { confirmou = true; abre(`<h2>Largar a outra?</h2><p>Tem uma partida no meio, contra ${esc(nomeDe(G.partida.rival))}.</p><div class="botoes"><button class="b sim" data-f="continuar">Continuar a outra</button><button class="b" data-f="comecar">Começar a nova</button></div>`, true); return; } confirmou = false; novaPartida(); },
     final: folhaFinal,
-    proxima: () => { Regras.novaVolta(st, sorteio); comecaVolta(); }, revanche: novaPartida,
+    proxima: () => { Regras.novaVolta(st, sorteio); comecaVolta(); },
+    revanche: () => { G.rival = G.partida.rival; G.nivel = G.partida.nivel; G.tamanho = st.alvo; novaPartida(); },   // a mesma partida que acabou
     baralho: () => { fecha(); faz(EU, 'baralho'); }, cantaFlor: () => { fecha(); faz(EU, 'flor'); }, semFlor: () => { fecha(); vai(depoisDaFlor); },
-    guardaNomes: () => { $('folha').querySelectorAll('input').forEach(i => { const v = i.value.trim().slice(0, 14); if (v) G.nomes[i.dataset.n] = v; else delete G.nomes[i.dataset.n]; }); guarda(); if (!$('mesa').hidden) mostraPlacar(); else inicio(); ajustes(); },
+    guardaNomes: () => { fecha(); ajustes(); },
     instala: () => { instalar.prompt(); instalar = null; ajustes(); }
   };
   let confirmou = false;

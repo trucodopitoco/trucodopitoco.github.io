@@ -134,5 +134,7 @@ input { font: 600 1.5rem system-ui, Roboto, sans-serif; color: var(--tinta); hei
 .pit.cochila .rabo { animation: none; } .pit.cochila .cabeca { animation: respira 3s infinite ease-in-out; } .pit.cochila .zz { animation: some 3s infinite; }
 @media (min-height: 715px) { #mesa { grid-template-rows: auto auto minmax(112px, 1fr) auto calc((min(100vw, 30rem) - 29px) / 3 * 1.55 + 11px) auto; } }
 @media (max-height: 625px) { #mesa { grid-template-rows: auto auto minmax(86px, 1fr) auto minmax(96px, 1fr) auto; gap: 4px; } .rival { height: 84px; } }
+/* celular deitado: não cabe tudo, então a mesa rola */
+@media (max-height: 500px) { #mesa { grid-template-rows: auto auto 170px auto 150px auto; overflow-y: auto; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 @media (min-width: 31rem) { body { background: #EEF2EF; } #app { background: #fff; box-shadow: 0 0 30px #0002; } }

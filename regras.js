@@ -87,7 +87,8 @@
     if (s.includes('falta')) return ops;
     if (!conta('real') && conta('envido') < 2) ops.push('envido');      // envido não é rebote de real envido
     if (conta('real') < 2) ops.push('real');
-    if (falta(st) >= soma(s)) ops.push('falta');                        // não se volta para um número menor de tentos
+    // XV c: quem já apostou não volta para um número menor de tentos; quem ainda não apostou nesta disputa (as falas se alternam) pode
+    if (s.length < 2 || falta(st) >= soma(s)) ops.push('falta');
     return ops;
   }
   const florPossivel = (st, p) => !st.canto.fechado && !st.canto.flor[p] && !jogou(st, p) && temFlor(st.cartas[p]);
@@ -308,8 +309,29 @@
     };
   }
 
+  /* a partida que veio da memória do aparelho está inteira? Se não estiver, é melhor começar outra do que travar no meio */
+  function inteira(st) {
+    const n = (x, a, b) => Number.isInteger(x) && x >= a && x <= b, dois = x => Array.isArray(x) && x.length === 2, talvez = x => x === null || n(x, 0, 1);
+    try {
+      const t = PARTIDAS[st.alvo], c = st.canto, r = c.res, k = st.truco, todas = st.cartas.flat();
+      if (!t || st.vira !== t.vira || !dois(st.tentos) || !st.tentos.every(x => n(x, 0, st.alvo)) || !n(st.mao, 0, 1) || !n(st.volta, 1, 1e6) || !talvez(st.ganhou)) return false;
+      if (!dois(st.cartas) || st.cartas.some(x => x.length !== 3) || new Set(todas).size !== 6 || !todas.every(x => BARALHO.includes(x)) || !dois(st.naMao)) return false;
+      if (!n(st.vazas.length, 1, 3) || !st.vazas.every(v => n(v.sai, 0, 1) && dois(v.j) && (v.ganhou === null || n(v.ganhou, -1, 1)))) return false;
+      for (const p of [0, 1]) {
+        const foram = st.vazas.map(v => v.j[p]).filter(x => x !== null);
+        if (!foram.every(x => st.cartas[p].includes(x)) || st.naMao[p].length + foram.length !== 3 || !st.cartas[p].every(x => st.naMao[p].includes(x) !== foram.includes(x))) return false;
+      }
+      if (!n(k.nivel, 0, 3) || !talvez(k.sobe) || !talvez(k.abriu) || !(k.pend === null || n(k.pend.nivel, 1, 3) && n(k.pend.de, 0, 1))) return false;
+      if (typeof c.fechado !== 'boolean' || typeof c.aPagar !== 'boolean' || !dois(c.flor) || !talvez(c.de) || ![null, 'envido', 'flor'].includes(c.tipo) || ![null, 'envido', 'flor', 'florflor', 'contraflor', 'resto'].includes(c.pend)) return false;
+      if (!c.seq.every(x => ['envido', 'real', 'falta', 'flor', 'contraflor', 'resto'].includes(x)) || c.pend && (!c.seq.length || !c.tipo) || ['contraflor', 'resto'].includes(c.pend) && !n(c.antes, 1, 6)) return false;
+      if (r !== null && (!['envido', 'flor'].includes(r.tipo) || !talvez(r.ganhou) || !n(r.n, 0, 48) || !(r.v === null || dois(r.v) && r.v.every(Number.isInteger)))) return false;
+      if (st.fim !== null) return n(st.fim.ganhou, 0, 1) && n(st.fim.n, 0, 4) && ['cartas', 'fugiu', 'baralho', 'saiu'].includes(st.fim.por);
+      return st.ganhou === null && n(st.vez, 0, 1) && acoes(st, st.vez).length > 0 && !!visao(st, 0) && !!visao(st, 1);
+    } catch (e) { return false; }
+  }
+
   return {
-    BARALHO, PARTIDAS, NAIPES, NUMEROS, num, naipe, forca, pontosEnvido, cantoEnvido, temFlor, pontosFlor,
+    inteira, BARALHO, PARTIDAS, NAIPES, NUMEROS, num, naipe, forca, pontosEnvido, cantoEnvido, temFlor, pontosFlor,
     novaPartida, novaVolta, distribui, acoes, agir, ganhador, visao, falta, soma, jogou, outro
   };
 });

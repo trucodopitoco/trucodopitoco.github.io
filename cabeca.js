@@ -47,12 +47,15 @@
     if (infere < 1) return 1;
     if (v.florCantada !== null) { if (!flor || R.pontosFlor(cheia) !== v.florCantada) return 0; }
     else if (c.florDele) { if (!flor) return 0; }
+    else if (flor && v.cantado) return 0;                               // quem tem flor não canta envido
     else if (flor && (c.fechado || v.vazas[0].j[o] !== null || c.de === o)) return 0.02;   // teve como cantar e não cantou
     if (v.cantado) { if (v.cantado.v !== undefined ? pts !== v.cantado.v : pts > v.cantado.ate) return 0; }
-    if (infere < 2) return w;
+    // a falta pode valer a partida: quem canta falta quase sempre tem ponto, e isso o parelho também sabe
+    const pediu = c.tipo === 'envido' && c.fugiu !== o && c.de === o ? (pts >= 27 ? 1 : pts >= 24 ? 0.7 : pts >= 20 ? 0.4 : 0.25) : 1;
+    if (infere < 2) return !v.cantado && !c.florDele && c.seq.includes('falta') ? w * pediu : w;
     if (!v.cantado && !c.florDele) {
       if (c.tipo === 'envido' && c.fugiu === o) w *= pts >= 30 ? 0.1 : pts >= 27 ? 0.4 : 1;
-      else if (c.tipo === 'envido' && c.de === o) w *= pts >= 27 ? 1 : pts >= 24 ? 0.7 : pts >= 20 ? 0.4 : 0.25;
+      else if (c.tipo === 'envido' && c.de === o) w *= pediu;
       else if (!c.seq.length && v.vazas[0].j[o] !== null) w *= pts >= 30 ? 0.45 : pts >= 27 ? 0.7 : 1;
     }
     const t = v.truco, dele = t.pend && t.pend.de === o ? t.pend.nivel : t.nivel > 0 && t.sobe === v.eu ? t.nivel : 0;
@@ -147,6 +150,9 @@
   const borra = (x, nivel, sorteio) => (nivel.ruido ? entre(x + nivel.ruido * normal(sorteio), 0, 1) : x);
   const melhorDe = ops => ops.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
 
+  /* blefe aceito e perdido custa 2 tentos: quem olha o placar não blefa quando isso entrega a partida */
+  const blefeEntrega = (v, nivel) => nivel.placar && v.tentos[1 - v.eu] + 2 >= v.alvo;
+
   function ganhaPontos(meu, dele, souMao) { return meu > dele || (meu === dele && souMao); }
 
   function envido(v, mundos, nivel, jeito, W, sorteio) {
@@ -166,7 +172,7 @@
         const m = bons.length ? melhorDe(bons) : null;
         return m && (sobe(m) > W(0, 0) || !nivel.placar) ? m : null;
       }
-      return sorteio() < jeito.blefeEnvido && aumentos.includes('envido') ? 'envido' : null;
+      return !blefeEntrega(v, nivel) && sorteio() < jeito.blefeEnvido && aumentos.includes('envido') ? 'envido' : null;
     }
     const recusa = Math.max(1, v.canto.seq.slice(0, -1).reduce((s, x) => s + (x === 'real' ? 3 : 2), 0));
     const ops = [['quero', q * W(aposta, 0) + (1 - q) * W(0, aposta) + jeito.aceita]];
@@ -197,7 +203,9 @@
     if (v.tentos[1 - v.eu] + n < v.alvo) ops.push(['naoquero', W(0, n)]);                // fugir para perder a partida não serve
     const sobe = n < 3 ? (n === 1 ? 'retruco' : 'vale4') : null;
     if (sobe && (p > jeito.truco + 0.08 || sorteio() < jeito.blefeTruco * 0.25)) ops.push([sobe, 0.3 * W(n + 1, 0) + 0.7 * luta(entre(p - 0.1, 0, 1), n + 2)]);
-    return melhorDe(ops);
+    const a = melhorDe(ops);
+    // vai aceitar, e perder aceitando já entrega a partida: aumentar não custa nada e pode valer mais
+    return a === 'quero' && sobe && nivel.placar && v.tentos[1 - v.eu] + n + 1 >= v.alvo && v.tentos[v.eu] + n + 1 < v.alvo ? sobe : a;
   }
 
   function propoeTruco(v, mundos, nivel, jeito, W, sorteio) {
@@ -206,9 +214,10 @@
     const n = v.truco.nivel + 1, p = borra(chance(v, mundos), nivel, sorteio), luta = (x, k) => x * W(k, 0) + (1 - x) * W(0, k);
     const cala = luta(p, n), canta = 0.3 * W(n, 0) + 0.7 * luta(entre(p - 0.08, 0, 1), n + 1);
     if (nivel.placar && v.tentos[1 - v.eu] + n >= v.alvo && v.tentos[v.eu] + n < v.alvo) return a;    // perder a volta já perde a partida: trucar não custa nada
+    if (nivel.placar && v.dele === 0 && v.tentos[v.eu] + n < v.alvo && chance(v, mundos) === 1) return a;              // a última carta do outro já está na mesa e a minha ganha
     const cedo = v.vazas.length === 1 && v.vazas[0].j[0] === null && v.vazas[0].j[1] === null;
     if (p >= jeito.truco + (n - 1) * 0.08 && canta > cala) return sorteio() < (cedo ? 0.5 : 1) * jeito.vontade ? a : null;
-    if (p > 0.03 && p < 0.42 && n === 1 && sorteio() < jeito.blefeTruco) return a;
+    if (p > 0.03 && p < 0.42 && n === 1 && !blefeEntrega(v, nivel) && sorteio() < jeito.blefeTruco) return a;
     return null;
   }
 
@@ -235,5 +244,5 @@
     return propoeTruco(v, mundos, nivel, jeito, W, sorteio) || carta(v, mundos, nivel, sorteio);
   }
 
-  return { decide, NIVEIS, JEITOS, tabela, chance, imagina };
+  return { decide, NIVEIS, JEITOS, tabela, chance, imagina, ganhaPontos };
 });
