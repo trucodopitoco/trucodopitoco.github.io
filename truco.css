@@ -61,7 +61,6 @@ svg { display: block; width: 100%; height: 100%; }
 .aviso { height: 1.3em; line-height: 1.3; text-align: center; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mao { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; min-height: 0; container-type: size; padding-top: 11px; }
 .mao button { position: relative; justify-self: center; align-self: end; height: min(100cqh, calc((100cqw - .8rem) / 3 * 1.55)); aspect-ratio: 200/310; border-radius: 8%; transition: transform .15s; filter: drop-shadow(0 2px 3px #0005); }
-.mao button.alta { transform: translateY(-10px); outline: 5px solid var(--ouro); outline-offset: 0; }
 .mao.espera button { cursor: default; }
 .acoes { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 64px; align-content: end; gap: 8px; height: 136px; }
 .acoes .texto { grid-column: 1/-1; align-self: center; max-height: 66px; text-align: center; font-weight: 700; line-height: 1.2; }

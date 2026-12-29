@@ -21,7 +21,8 @@
   const nomeDe = id => G.nomes[id] || Personagens.de(id).nome;
   const placarDe = id => G.placar[id] || [0, 0];
   const nTentos = n => (n === 1 ? '1 tento' : n + ' tentos');
-  let st = null, ocupado = false, escolhida = null, menuAberto = null, humor = 'calmo', rodada = 0, sono = 0;
+  let trocou = 0; const troca = () => { trocou = performance.now(); };
+  let st = null, ocupado = false, menuAberto = null, humor = 'calmo', rodada = 0, sono = 0;
 
   /* ---------- palavras ---------- */
   const DIZ = { envido: 'Envido!', real: 'Real envido!', falta: 'Falta envido!', truco: 'Truco!', retruco: 'Quero retruco!', vale4: 'Quero vale quatro!', quero: 'Quero!', naoquero: 'Não quero.', flor: 'Flor!', contraflor: 'Contraflor!', resto: 'Contraflor e o resto!', achico: 'Com flor me achico.', segue: 'Seguimos.', boa: 'É boa.', baralho: 'Vou ao baralho.' };
@@ -68,7 +69,7 @@
   function mostraMao() {
     const pode = minhaVez() && !esperaResposta(), m = $('mao');
     m.className = 'mao' + (pode ? '' : ' espera');
-    m.innerHTML = st.cartas[EU].map(c => st.naMao[EU].includes(c) ? `<button data-c="${c}" class="${escolhida === c ? 'alta' : ''}" aria-label="${Cartas.nome(c)}">${Cartas.desenho(c)}</button>` : '<div></div>').join('');
+    m.innerHTML = st.cartas[EU].map(c => st.naMao[EU].includes(c) ? `<button data-c="${c}" aria-label="${Cartas.nome(c)}">${Cartas.desenho(c)}</button>` : '<div></div>').join('');
   }
   const ultima = n => n.split(/\s+/).pop();
   function aviso(t, curto) {
@@ -100,11 +101,10 @@
       if (b.length === 1) b[0] = b[0].replace('class="b ', 'class="b largo ').replace(' largo"', '"');
       poe('baralho', null, null, ' largo');
     }
-    e.innerHTML = b.join(''); cabeTudo();
+    e.innerHTML = b.join(''); cabeTudo(); troca();
   }
   function avisoDaVez() {
     if (menuAberto === 'envido') return `Teus pontos: ${Regras.cantoEnvido(Regras.pontosEnvido(st.cartas[EU]))}`;
-    if (escolhida) return 'Toca de novo pra jogar';
     const c = st.canto;
     if (c.pend === 'envido') return R('acoes')[0] === 'flor' ? 'Tu tem flor. Canta!' : 'Responde ao envido';
     if (c.pend === 'florflor') return 'As duas flores contam no fim';
@@ -124,7 +124,7 @@
     return `${flor ? 'Flores. ' : ''}${pontos}<br>${ev.quem === EU ? eu : ele} leva ${nTentos(tentos)}.`;
   }
   function seguir(texto) {
-    return new Promise(r => { $('acoes').innerHTML = `<div class="texto">${texto}</div><button class="b sim largo" data-a="seguir">Seguir</button>`; cabeTudo(); $('acoes').querySelector('button').onclick = ev => { ev.stopPropagation(); Som.toca('toque'); $('acoes').innerHTML = ''; r(); }; });
+    return new Promise(r => { $('acoes').innerHTML = `<div class="texto">${texto}</div><button class="b sim largo" data-a="seguir">Seguir</button>`; cabeTudo(); troca(); $('acoes').querySelector('button').onclick = ev => { ev.stopPropagation(); Som.toca('toque'); $('acoes').innerHTML = ''; r(); }; });
   }
 
   async function conta(evs, r) {
@@ -159,7 +159,7 @@
 
   /* ---------- andamento ---------- */
   async function faz(p, acao) {
-    const r = rodada; ocupado = true; escolhida = null; menuAberto = null; acorda();
+    const r = rodada; ocupado = true; menuAberto = null; acorda();
     const evs = Regras.agir(st, p, acao);
     if (st.ganhou !== null && !G.partida.contada) { G.partida.contada = true; const a = placarDe(G.partida.rival).slice(); a[st.ganhou]++; G.placar[G.partida.rival] = a; }
     guarda(); mostraMao(); $('acoes').innerHTML = '';
@@ -179,7 +179,7 @@
     faz(ELE, a);
   }
   function comecaVolta() {
-    escolhida = null; menuAberto = null; ocupado = false; fecha(); mostraCara('calmo'); mostraPlacar(); Som.toca('baralha');
+    menuAberto = null; ocupado = false; fecha(); mostraCara('calmo'); mostraPlacar(); Som.toca('baralha');
     $('balao').innerHTML = '';
     if (st.volta === 1) balao(um(Personagens.de(G.partida.rival).falas.chega), ''); else balao(st.mao === EU ? 'Tu é mão.' : 'Eu sou mão.', '');
     guarda(); segue();
@@ -188,8 +188,8 @@
     rodada++; st = Regras.novaPartida(G.tamanho, sorteio); G.partida = { st, rival: G.rival, nivel: G.nivel, contada: false };
     abreMesa(); comecaVolta();
   }
-  function abreMesa() { $('inicio').hidden = true; $('mesa').hidden = false; fecha(); telaAcesa(); }
-  function continua() { rodada++; st = G.partida.st; ocupado = false; escolhida = null; menuAberto = null; abreMesa(); mostraCara('calmo'); $('balao').innerHTML = ''; repete(); mostraPlacar(); atualiza(); segue(); }
+  function abreMesa() { troca(); $('inicio').hidden = true; $('mesa').hidden = false; fecha(); telaAcesa(); }
+  function continua() { rodada++; st = G.partida.st; ocupado = false; menuAberto = null; abreMesa(); mostraCara('calmo'); $('balao').innerHTML = ''; repete(); mostraPlacar(); atualiza(); segue(); }
   /* ao reabrir no meio de um canto, o adversário diz de novo o que está esperando resposta */
   function repete() {
     if (st.fim || st.vez !== EU) return;
@@ -214,7 +214,7 @@
     const mostra = c && c.ganhou === ELE && (c.v || c.tipo === 'flor');
     if (mostra) { $('mao').className = 'mao espera'; $('mao').innerHTML = st.cartas[ELE].map(x => `<button disabled aria-label="${Cartas.nome(x)}">${Cartas.desenho(x)}</button>`).join(''); } else mostraMao();
     aviso(mostra ? `${ele} mostrou as dele` : st.fim.por === 'saiu' || acabou ? `${quem(g)} fechou a partida` : `${quem(g)} ganhou a mão`);
-    $('acoes').innerHTML = `<div class="texto">${l.join('<br>')}</div><button class="b sim largo" data-f="${acabou ? 'final' : 'proxima'}">${acabou ? 'Seguir' : 'Próxima mão'}</button>`; cabeTudo();
+    $('acoes').innerHTML = `<div class="texto">${l.join('<br>')}</div><button class="b sim largo" data-f="${acabou ? 'final' : 'proxima'}">${acabou ? 'Seguir' : 'Próxima mão'}</button>`; cabeTudo(); troca();
   }
   function folhaFinal() {
     const pers = Personagens.de(G.partida.rival), ele = esc(nomeDe(pers.id)), eu = esc(nomeEu()), venci = st.ganhou === EU, [a, b] = placarDe(pers.id);
@@ -225,6 +225,8 @@
   }
 
   /* ---------- toques na mesa ---------- */
+  /* quem toca duas vezes seguidas não pode acertar, no segundo toque, o que apareceu no lugar: a tela trocou, espera meio segundo */
+  $('app').addEventListener('click', ev => { if (performance.now() - trocou < 500 * RITMO) ev.stopPropagation(); }, true);
   function querJogar(acao) {                                            // quem tem flor é avisado antes de perder a vez de cantar
     const perde = possoFlor() && ['quero', 'naoquero', 'truco', 'retruco', 'vale4', 'baralho'].concat(st.naMao[EU]).includes(acao);
     if (perde) { mostraPitoco('avisa'); Som.toca('chama'); depoisDaFlor = acao; abre(`<div class="topo"><h2>Tu tem flor!</h2><div class="fig">${Pitoco.cabeca('avisa')}</div></div><p>Se tu seguir agora, não dá mais pra cantar.</p><div class="botoes"><button class="b flor" data-f="cantaFlor">Cantar flor</button><button class="b leve" data-f="semFlor">Seguir sem cantar</button></div>`); return; }
@@ -242,14 +244,12 @@
     const b = ev.target.closest('button'); if (!b || !minhaVez()) return;
     acorda();
     if (esperaResposta()) { aviso(avisoDaVez()); Som.toca('toque'); return; }
-    const c = b.dataset.c; menuAberto = null;
-    if (escolhida !== c) { escolhida = c; Som.toca('toque'); $('mao').querySelectorAll('button').forEach(x => x.classList.toggle('alta', x.dataset.c === c)); botoes(); aviso(avisoDaVez()); return; }
-    querJogar(c);
+    querJogar(b.dataset.c);                                             // um toque só: a carta vai para a mesa
   });
   $('acoes').addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b || !minhaVez()) return;
     const a = b.dataset.a; Som.toca('toque'); acorda();
-    if (a === 'menuEnvido' || a === 'volta') { menuAberto = a === 'volta' ? null : 'envido'; escolhida = null; mostraMao(); botoes(); aviso(avisoDaVez()); return; }
+    if (a === 'menuEnvido' || a === 'volta') { menuAberto = a === 'volta' ? null : 'envido'; mostraMao(); botoes(); aviso(avisoDaVez()); return; }
     if (R('acoes').includes(a)) querJogar(a);
   });
   $('menu').addEventListener('click', () => { Som.toca('toque'); abre(`<h2>Pausa</h2><p>A partida fica guardada.</p><div class="botoes"><button class="b sim" data-f="fecha">Voltar ao jogo</button><button class="b leve" data-f="regras">Regras</button><button class="b leve" data-f="ajustes">Ajustes</button><button class="b leve" data-f="inicio">Sair da mesa</button></div>`, true); });
@@ -259,8 +259,8 @@
 
   /* ---------- painel ---------- */
   let podeFechar = false;
-  function abre(h, livre) { podeFechar = !!livre || /data-f="fecha"/.test(h); $('folha').innerHTML = h; $('painel').hidden = false; $('folha').scrollTop = 0; $('folha').querySelectorAll('.b').forEach(e => cabe(e)); }
-  function fecha() { $('painel').hidden = true; $('folha').innerHTML = ''; }
+  function abre(h, livre) { podeFechar = !!livre || /data-f="fecha"/.test(h); $('folha').innerHTML = h; $('painel').hidden = false; $('folha').scrollTop = 0; $('folha').querySelectorAll('.b').forEach(e => cabe(e)); troca(); }
+  function fecha() { if (!$('painel').hidden) troca(); $('painel').hidden = true; $('folha').innerHTML = ''; }
   const volta = fecha;                                                  // sai de Regras ou Ajustes para onde estava
   const BV = '<div class="botoes fixo"><button class="b sim" data-f="volta">Voltar</button></div>';
   function regras() { abre(Textos.regras + BV, true); $('folha').querySelector('.forte').innerHTML = ['1e', '1b', '7e', '7o'].map(c => `<span>${Cartas.desenho(c)}</span>`).join(''); }
@@ -284,7 +284,7 @@
   }
   const emAndamento = () => G.partida && G.partida.st && G.partida.st.ganhou === null;
   function inicio() {
-    rodada++; ocupado = false; clearTimeout(sono); fecha(); $('mesa').hidden = true; $('inicio').hidden = false; soltaTela();
+    rodada++; ocupado = false; clearTimeout(sono); fecha(); $('mesa').hidden = true; $('inicio').hidden = false; soltaTela(); troca();
     const p = G.partida, meio = emAndamento();
     $('inicio').innerHTML = `<h1>Truco do Pitoco</h1><div class="capa"><div class="k">${Cartas.desenho('1e')}</div><div>${Pitoco.desenho('calmo')}</div><div class="k">${Cartas.desenho('7o')}</div></div><div class="botoes">` +
       (meio ? `<button class="b sim" data-f="continuar">Continuar<small>Contra ${esc(nomeDe(p.rival))}, ${p.st.tentos[EU]} a ${p.st.tentos[ELE]}</small></button><button class="b" data-f="escolher">Nova partida</button>`
