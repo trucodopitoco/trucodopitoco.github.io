@@ -1,5 +1,5 @@
 /* Guarda o jogo no aparelho, para abrir sem internet. VERSAO e ARQUIVOS, com a marca de cada arquivo, são escritos por versao.py. */
-const VERSAO = 'truco-pitoco-36674e88f4';
+const VERSAO = 'truco-pitoco-edc5609b89';
 const ARQUIVOS = {
   "./": "813ab3b7c740249e",
   "bolicho.js": "3524f30bed854820",
@@ -13,9 +13,9 @@ const ARQUIVOS = {
   "pitoco.js": "137447a1e9c7bb8e",
   "regras.js": "4c6eba7a5d55b56e",
   "som.js": "944404cef7bb1c3d",
-  "tela.js": "ed0d3481beeb133a",
+  "tela.js": "61743dd621c39f9c",
   "textos.js": "944176134505b66d",
-  "truco.css": "9d2952d44507f418",
+  "truco.css": "4b4cd7df63779b11",
   "truco.webmanifest": "50f01c1bcbecc246"
 };
 /* só guarda a versão nova se todos os arquivos conferirem com a marca. Se um vier velho ou faltar, fica a versão anterior, inteira, e o navegador tenta de novo depois */

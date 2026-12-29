@@ -289,11 +289,10 @@
   function regras() { abre(Textos.regras + BV, true); $('folha').querySelector('.forte').innerHTML = ['1e', '1b', '7e', '7o'].map(c => `<span>${Cartas.desenho(c)}</span>`).join(''); }
   const sobre = () => abre(Textos.sobre + BV, true);
   const op = (g, v, atual, h, cls) => `<button class="op ${cls || ''}" role="radio" aria-checked="${String(v) === String(atual)}" data-g="${g}" data-v="${v}">${h}</button>`;
-  let instalar = null;
   function ajustes() {
     abre(`<h2>Ajustes</h2><h3>Som</h3><div class="esc par" role="radiogroup" aria-label="Som">${op('som', true, G.som, 'Ligado', 'meio')}${op('som', false, G.som, 'Desligado', 'meio')}</div>
       <h3>Tamanho da letra</h3><div class="esc tres" role="radiogroup" aria-label="Tamanho da letra">${op('letra', 'normal', G.letra, 'Normal', 'meio')}${op('letra', 'grande', G.letra, 'Grande', 'meio')}${op('letra', 'maior', G.letra, 'Maior', 'meio')}</div>
-      <div class="botoes"><button class="b leve" data-f="nomes">Trocar os nomes</button>${instalar ? '<button class="b leve" data-f="instala">Instalar no celular</button>' : ''}<button class="b leve" data-f="sobre">Sobre o jogo</button><button class="b sim" data-f="volta">Pronto</button></div>`, true);
+      <div class="botoes"><button class="b leve" data-f="nomes">Trocar os nomes</button>${botaoInstalar()}<button class="b leve" data-f="sobre">Sobre o jogo</button><button class="b sim" data-f="volta">Pronto</button></div>`, true);
   }
   function nomes() {
     const c = (k, t, p) => `<label>${t}<input data-n="${k}" maxlength="14" autocomplete="off" value="${esc(G.nomes[k] || '')}" placeholder="${esc(p)}"></label>`;
@@ -312,8 +311,28 @@
     $('inicio').innerHTML = `<h1>Truco do Pitoco</h1><div class="capa"><div class="k">${Cartas.desenho('1e')}</div><div>${Pitoco.desenho('calmo')}</div><div class="k">${Cartas.desenho('7o')}</div></div><div class="botoes">` +
       (meio ? `<button class="b sim" data-f="continuar">Continuar<small>Contra ${esc(nomeDe(p.rival))}, ${p.st.tentos[EU]} a ${p.st.tentos[ELE]}</small></button><button class="b" data-f="escolher">Nova partida</button>`
         : `<button class="b sim" data-f="comecar">Jogar<small>Contra ${esc(nomeDe(G.rival))}, ${TAMANHOS[G.tamanho][0]}</small></button><button class="b" data-f="escolher">Escolher a partida</button>`) +
-      `<div class="botoes par"><button class="b leve" data-f="regras">Regras</button><button class="b leve" data-f="ajustes">Ajustes</button></div></div>`;
+      `<div class="botoes par"><button class="b leve" data-f="regras">Regras</button><button class="b leve" data-f="ajustes">Ajustes</button></div>${botaoInstalar()}</div>`;
   }
+
+  /* ---------- instalar no aparelho ---------- */
+  /* o Chrome só libera a instalação direta (beforeinstallprompt) depois de um toque e uns 30 segundos na página. No celular o botão aparece
+     sempre: se ainda não liberou, mostra os passos pelo menu. Some quando o jogo já está instalado. Aberto como arquivo, não aparece */
+  const NAV = navigator.userAgent, APPLE = /iP(hone|ad|od)/.test(NAV) || /Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1, TELEFONE = APPLE || /Android|Mobi/.test(NAV);
+  let liberado = null, instalou = false;
+  const podeInstalar = () => location.protocol.startsWith('http') && !instalou && !matchMedia('(display-mode: standalone)').matches && navigator.standalone !== true && !!(liberado || TELEFONE);
+  function botaoInstalar() { return podeInstalar() ? `<button class="b leve" data-f="instala">Instalar no ${TELEFONE ? 'celular' : 'computador'}</button>` : ''; }
+  function instala() {
+    if (liberado) { const p = liberado; liberado = null; p.prompt(); fecha(); p.userChoice.then(mudouInstalar, mudouInstalar); return; }
+    const partilha = '<svg class="partilha" viewBox="0 0 24 24" role="img" aria-label="Compartilhar"><path d="M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const passos = APPLE ? ['Abre esta página no Safari.', `Toca em ${partilha}, o botão de compartilhar.`, 'Escolhe <b>Adicionar à Tela de Início</b>.'] : ['Toca nos <b>três pontos</b>, no alto da tela.', 'Escolhe <b>Adicionar à tela inicial</b>.', 'Toca em <b>Instalar</b>.'];
+    abre(`<h2>Instalar no celular</h2><ol class="passos">${passos.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p>O jogo fica junto dos outros aplicativos e abre sem internet.</p>${APPLE ? '' : '<p>Se já instalou, procura o Pitoco na tela do celular.</p>'}` + BV, true);
+  }
+  function mudouInstalar() {                                            // o navegador liberou, ou o jogo acabou de ser instalado
+    if ($('folha').querySelector('.passos')) { if (liberado) abre('<h2>Instalar no celular</h2><p class="passos">O jogo fica junto dos outros aplicativos e abre sem internet.</p><div class="botoes"><button class="b sim" data-f="instala">Instalar</button><button class="b leve" data-f="volta">Voltar</button></div>', true); else fecha(); }
+    if (!$('inicio').hidden && $('painel').hidden && !!$('inicio').querySelector('[data-f=instala]') !== podeInstalar()) inicio();
+  }
+  window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); liberado = ev; mudouInstalar(); });
+  window.addEventListener('appinstalled', () => { liberado = null; instalou = true; mudouInstalar(); });
   const FAZ = {
     fecha, volta, regras, sobre, ajustes, nomes, escolher, inicio, continuar: continua,
     comecar: () => { if (emAndamento() && $('mesa').hidden && !confirmou) { confirmou = true; abre(`<h2>Largar a outra?</h2><p>Tem uma partida no meio, contra ${esc(nomeDe(G.partida.rival))}.</p><div class="botoes"><button class="b sim" data-f="continuar">Continuar a outra</button><button class="b" data-f="comecar">Começar a nova</button></div>`, true); return; } confirmou = false; novaPartida(); },
@@ -322,7 +341,7 @@
     revanche: () => { G.rival = G.partida.rival; G.nivel = G.partida.nivel; G.tamanho = st.alvo; novaPartida(); },   // a mesma partida que acabou
     baralho: () => { fecha(); faz(EU, 'baralho'); }, cantaFlor: () => { fecha(); faz(EU, 'flor'); }, semFlor: () => { fecha(); vai(depoisDaFlor); },
     guardaNomes: () => { fecha(); ajustes(); },
-    instala: () => { instalar.prompt(); instalar = null; ajustes(); }
+    instala
   };
   let confirmou = false;
   $('app').addEventListener('click', ev => {
@@ -336,7 +355,7 @@
   });
   function aplica() { Som.liga(G.som); document.documentElement.dataset.letra = G.letra; }
 
-  /* ---------- celular: tela acesa, botão voltar, instalação ---------- */
+  /* ---------- celular: tela acesa, botão voltar ---------- */
   let trava = null;
   async function telaAcesa() { try { if (navigator.wakeLock && !trava) { trava = await navigator.wakeLock.request('screen'); trava.addEventListener('release', () => { trava = null; }); } } catch (e) { /* o aparelho não deixou */ } }
   function soltaTela() { if (trava) trava.release().catch(() => {}); }
@@ -349,7 +368,6 @@
     if (!$('painel').hidden) { if (podeFechar) { if ($('mesa').hidden) fecha(); else volta(); } return; }
     if (!$('mesa').hidden) $('menu').click();
   });
-  window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); instalar = ev; });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
