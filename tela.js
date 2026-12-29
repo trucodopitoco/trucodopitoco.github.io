@@ -330,6 +330,7 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   addEventListener('resize', ajeita);
+  $('prateleira').innerHTML = Bolicho.prateleira;
   aplica(); inicio();
   if (/[?&]teste/.test(location.search)) window.TESTE = { G, estado: () => st, ocupado: () => ocupado };
 })();
